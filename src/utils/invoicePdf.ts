@@ -47,10 +47,13 @@ export function generateInvoicePdf(row: Payment) {
     doc.text('Bhayangkara Residence Klampok', rightMargin, y + 8, { align: 'right' });
     doc.text('Blok A8', rightMargin, y + 12, { align: 'right' });
 
-    // Status Badge (Lunas)
-    const statusText = (row.payment_status || 'Lunas').toUpperCase();
-    const isLunas = statusText === 'LUNAS';
-    const badgeW = 18;
+    // Status Badge
+    const rawStatus = (row.status || row.payment_status || 'Pending').trim();
+    const upperStatus = rawStatus.toUpperCase();
+    const statusText = upperStatus === 'PENDING' ? 'MENUNGGU' : upperStatus;
+    const isLunas = statusText === 'LUNAS' || statusText === 'PAID';
+    const isCancelled = statusText === 'DIBATALKAN' || statusText === 'CANCELLED';
+    const badgeW = Math.max(22, statusText.length * 2.3 + 6);
     const badgeH = 6;
     const badgeX = rightMargin - badgeW;
     const badgeY = y + 15;
@@ -59,6 +62,10 @@ export function generateInvoicePdf(row: Payment) {
       doc.setFillColor(220, 252, 231); // bg-green-100
       doc.setDrawColor(220, 252, 231);
       doc.setTextColor(22, 163, 74); // text-green-600
+    } else if (isCancelled) {
+      doc.setFillColor(254, 226, 226); // bg-red-100
+      doc.setDrawColor(254, 226, 226);
+      doc.setTextColor(220, 38, 38); // text-red-600
     } else {
       doc.setFillColor(254, 243, 199); // bg-amber-100
       doc.setDrawColor(254, 243, 199);
