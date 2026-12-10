@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Bell, Menu, User, LogOut, Search } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { SyncConflictIndicator } from './SyncConflictIndicator';
 
 interface TopbarProps {
   setSidebarOpen: (open: boolean) => void;
@@ -12,7 +13,15 @@ export default function Topbar({ setSidebarOpen }: TopbarProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [globalSearch, setGlobalSearch] = useState('');
   const profileRef = useRef<HTMLDivElement>(null);
+
+  const handleGlobalSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = globalSearch.trim();
+    if (!trimmed) return;
+    navigate(`/patients?search=${encodeURIComponent(trimmed)}`);
+  };
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -30,9 +39,22 @@ export default function Topbar({ setSidebarOpen }: TopbarProps) {
     navigate('/login');
   };
 
-  // Generate breadcrumb from path
+  // Generate breadcrumb berbahasa Indonesia dari path
+  const pathTitleMap: Record<string, string> = {
+    dashboard: 'Beranda',
+    patients: 'Data Pasien',
+    physiotherapists: 'Fisioterapis',
+    services: 'Data Layanan',
+    appointments: 'Data Janji Terapi',
+    'medical-records': 'Rekam Medis',
+    payments: 'Pembayaran',
+  };
   const pathnames = location.pathname.split('/').filter((x) => x);
-  const breadcrumb = pathnames.length > 0 ? pathnames[0].charAt(0).toUpperCase() + pathnames[0].slice(1).replace('-', ' ') : 'Beranda';
+  const breadcrumb =
+    pathnames.length > 0
+      ? pathTitleMap[pathnames[0]] ||
+        pathnames[0].charAt(0).toUpperCase() + pathnames[0].slice(1).replace('-', ' ')
+      : 'Beranda';
 
   return (
     <header className="h-20 bg-white/80 backdrop-blur-md border-b border-slate-100 flex items-center justify-between px-4 sm:px-8 z-10 sticky top-0">
@@ -52,18 +74,21 @@ export default function Topbar({ setSidebarOpen }: TopbarProps) {
       <div className="flex-1 lg:hidden" /> {/* Spacer */}
 
       <div className="flex items-center gap-5 ml-auto">
+        <SyncConflictIndicator />
         
         {/* Search Bar - Hidden on mobile */}
-        <div className="relative hidden md:block w-64">
+        <form onSubmit={handleGlobalSearchSubmit} className="relative hidden md:block w-64">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
             <Search className="h-4 w-4 text-slate-400" />
           </div>
           <input
             type="text"
+            value={globalSearch}
+            onChange={(e) => setGlobalSearch(e.target.value)}
             className="block w-full pl-10 pr-3 py-2 border border-slate-200 rounded-xl leading-5 bg-slate-50 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all sm:text-sm"
-            placeholder="Cari di sini..."
+            placeholder="Cari pasien di sini..."
           />
-        </div>
+        </form>
 
         <div className="h-8 w-px bg-slate-200 mx-1 hidden sm:block" />
 

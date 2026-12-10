@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -16,6 +17,14 @@ import { generateInvoicePdf } from '../../utils/invoicePdf';
 export default function PaymentDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
+
+  const closePreview = () => {
+    if (previewPdfUrl) {
+      URL.revokeObjectURL(previewPdfUrl);
+    }
+    setPreviewPdfUrl(null);
+  };
 
   const { data, isLoading } = useQuery({
     queryKey: ['payment', id],
@@ -71,7 +80,7 @@ export default function PaymentDetail() {
       if (!payment) return;
       const doc = await generateInvoicePdf(payment);
       const blob = doc.output('blob');
-      window.open(URL.createObjectURL(blob), '_blank');
+      setPreviewPdfUrl(URL.createObjectURL(blob));
     } catch (error) {
       console.error('Preview failed:', error);
       toast.error('Gagal membuka preview PDF');
@@ -272,6 +281,25 @@ export default function PaymentDetail() {
           </div>
         </CardContent>
       </Card>
+
+      <Dialog open={Boolean(previewPdfUrl)} onOpenChange={(open) => { if (!open) closePreview(); }}>
+        <DialogContent className="sm:max-w-4xl h-[85vh] flex flex-col bg-white">
+          <DialogHeader className="flex flex-row items-center justify-between pr-8">
+            <DialogTitle>Pratinjau PDF — {payment.invoice_number}</DialogTitle>
+            <Button size="sm" variant="outline" onClick={handleDownloadPdf}>
+              <Download className="w-4 h-4 mr-1.5" />
+              Unduh PDF
+            </Button>
+          </DialogHeader>
+          {previewPdfUrl && (
+            <iframe
+              src={previewPdfUrl}
+              title={`Pratinjau Invoice ${payment.invoice_number}`}
+              className="w-full flex-1 rounded-md border border-slate-200"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

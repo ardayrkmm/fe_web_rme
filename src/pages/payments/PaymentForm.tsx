@@ -17,7 +17,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { paymentService } from '../../services/paymentService';
 import { patientService } from '../../services/patientService';
 import { physiotherapistService } from '../../services/physiotherapistService';
-import { therapySessionService } from '../../services/therapySessionService';
+import { appointmentService } from '../../services/appointmentService';
 import { serviceMasterService } from '../../services/serviceMasterService';
 import { handleApiError } from '../../utils/errorHandler';
 import { toast } from 'sonner';
@@ -60,7 +60,7 @@ export default function PaymentForm() {
   // We fetch master data to populate dropdowns
   const { data: patientsData } = useQuery({ queryKey: ['patients', 'all'], queryFn: () => patientService.getPatients(1, 100) });
   const { data: physiosData } = useQuery({ queryKey: ['physiotherapists', 'all'], queryFn: () => physiotherapistService.getPhysiotherapists(1, 100) });
-  const { data: sessionsData } = useQuery({ queryKey: ['sessions', 'all'], queryFn: () => therapySessionService.getTherapySessions(1, 100) });
+  const { data: appointmentsData } = useQuery({ queryKey: ['appointments', 'payment-dropdown'], queryFn: () => appointmentService.getAppointments(1, 100) });
   const { data: servicesData } = useQuery({ queryKey: ['services', 'all'], queryFn: () => serviceMasterService.getServices(1, 100) });
 
   const { data: paymentData, isLoading: isPaymentLoading } = useQuery({
@@ -120,74 +120,94 @@ export default function PaymentForm() {
   const onSubmit = (data: PaymentFormValues) => {
     const formattedData: any = {
       ...data,
-      payment_details: data.details,
+      status: data.status === 'Menunggu' ? 'Pending' : data.status,
+      details: data.details,
       payment_date: data.payment_date ? new Date(data.payment_date).toISOString() : undefined,
     };
-    delete formattedData.details;
+    if (!formattedData.therapy_session_id) delete formattedData.therapy_session_id;
+    if (!formattedData.appointment_id) delete formattedData.appointment_id;
     mutation.mutate(formattedData);
   };
 
-  // If a session is selected, auto-fill patient and physio
-  const watchSession = form.watch('therapy_session_id');
+  // Jika Janji Terapi dipilih, otomatis isi Pasien, Fisioterapis, dan Layanan
+  const watchAppointment = form.watch('appointment_id');
   useEffect(() => {
-    if (watchSession && sessionsData?.data?.data && !isEditing) {
-      const session = sessionsData.data.data.find((s: any) => String(s.id) === String(watchSession));
-      if (session) {
-        form.setValue('patient_id', String(session.patient_id));
-        form.setValue('physiotherapist_id', String(session.physiotherapist_id));
-        
-        let newDetails: any[] = [];
-        const ids = session.service_master_ids?.length ? session.service_master_ids : (session.service_master_id ? [session.service_master_id] : []);
-        
-        if (ids.length > 0) {
-            newDetails = ids.map((id: string) => {
-               const svc = servicesData?.data?.data?.find((s: any) => String(s.id) === String(id));
-               return {
-                 service_master_id: String(id),
-                 quantity: 1,
-                 price: svc ? Number(svc.price) : 0
-               };
-            });
-            form.setValue('details', newDetails);
+    if (watchAppointment && appointmentsData?.data?.data && !isEditing) {
+      const apt = appointmentsData.data.data.find((a: any) => String(a.id) === String(watchAppointment));
+      if (apt) {
+        form.setValue('patient_id', String(apt.patient_id));
+        form.setValue('physiotherapist_id', String(apt.physiotherapist_id));
+
+        if (apt.service_master_id) {
+          const svc = servicesData?.data?.data?.find((s: any) => String(s.id) === String(apt.service_master_id));
+          form.setValue('details', [
+            {
+              service_master_id: String(apt.service_master_id),
+              quantity: 1,
+              price: svc ? Number(svc.price ?? svc.base_price ?? 0) : 0,
+            },
+          ]);
         }
       }
     }
-  }, [watchSession, sessionsData, servicesData, isEditing, form]);
+  }, [watchAppointment, appointmentsData, servicesData, isEditing, form]);
+
+  const isMasterDataLoading = appointmentsData === undefined || patientsData === undefined || physiosData === undefined || servicesData === undefined;
 
   useEffect(() => {
-    if (isEditing && paymentData?.data) {
+    if (isEditing && paymentData?.data && !isMasterDataLoading) {
       const pd = paymentData.data;
-      
-      const pDetails = pd.payment_details && pd.payment_details.length > 0 
-        ? pd.payment_details.map((d: any) => ({
+      const rawDetails = Array.isArray(pd.details) && pd.details.length > 0
+        ? pd.details
+        : (Array.isArray(pd.payment_details) ? pd.payment_details : []);
+
+      const pDetails = rawDetails.length > 0
+        ? rawDetails.map((d: any) => ({
             service_master_id: d.service_master_id ? String(d.service_master_id) : '',
-            quantity: d.quantity || 1,
-            price: d.price || 0
+            quantity: Number(d.quantity) || 1,
+            price: Number(d.price) || 0,
           }))
         : [{ service_master_id: '', quantity: 1, price: 0 }];
+
+      const rawStatus = String(pd.status || '').toLowerCase();
+      const normalizedStatus =
+        rawStatus === 'paid' || rawStatus === 'lunas'
+          ? 'Lunas'
+          : rawStatus === 'cancelled' || rawStatus === 'dibatalkan'
+          ? 'Dibatalkan'
+          : 'Menunggu';
+
+      const rawMethod = String(pd.payment_method || '').toLowerCase();
+      const normalizedMethod =
+        rawMethod === 'cash' || rawMethod === 'tunai'
+          ? 'Tunai'
+          : rawMethod === 'qris'
+          ? 'QRIS'
+          : pd.payment_method
+          ? pd.payment_method.charAt(0).toUpperCase() + pd.payment_method.slice(1)
+          : 'Tunai';
 
       form.reset({
         therapy_session_id: pd.therapy_session_id ? String(pd.therapy_session_id) : '',
         appointment_id: pd.appointment_id ? String(pd.appointment_id) : '',
         patient_id: pd.patient_id ? String(pd.patient_id) : '',
         physiotherapist_id: pd.physiotherapist_id ? String(pd.physiotherapist_id) : '',
-        payment_date: pd.payment_date ? pd.payment_date.slice(0, 16) : new Date().toISOString().slice(0, 16),
-        payment_method: pd.payment_method === 'cash' ? 'Tunai' : (pd.payment_method ? pd.payment_method.charAt(0).toUpperCase() + pd.payment_method.slice(1) : 'Tunai'),
-        status: pd.status ? pd.status.charAt(0).toUpperCase() + pd.status.slice(1) : 'Menunggu',
-        discount: pd.discount || 0,
-        tax: pd.tax || 0,
+        payment_date: pd.payment_date ? String(pd.payment_date).replace(' ', 'T').slice(0, 16) : new Date().toISOString().slice(0, 16),
+        payment_method: normalizedMethod,
+        status: normalizedStatus,
+        discount: Number(pd.discount) || 0,
+        tax: Number(pd.tax) || 0,
         notes: pd.notes || '',
         details: pDetails,
       });
     }
-  }, [isEditing, paymentData, form]);
+  }, [isEditing, paymentData, isMasterDataLoading, form]);
 
   if (isEditing && isPaymentLoading) {
     return <div className="p-8 text-center text-slate-500">Memuat data pembayaran...</div>;
   }
 
   // Prevent rendering form until master data is loaded so Select components don't get stuck on placeholders
-  const isMasterDataLoading = sessionsData === undefined || patientsData === undefined || physiosData === undefined || servicesData === undefined;
   if (isMasterDataLoading) {
     return <div className="p-8 text-center text-slate-500">Memuat data master...</div>;
   }
@@ -209,16 +229,16 @@ export default function PaymentForm() {
             <CardContent className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
-                name="therapy_session_id"
+                name="appointment_id"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Sesi Terapi</FormLabel>
+                    <FormLabel>Janji Terapi / E-Tiket (Opsional)</FormLabel>
                     {isEditing ? (
                       <div className="p-2 border rounded-md bg-slate-50 text-slate-500 text-sm">
                         {field.value 
                           ? (() => {
-                              const s = sessionsData?.data?.data?.find((x: any) => String(x.id) === String(field.value));
-                              return s ? `Sesi #${s.id} - ${s.patient?.name}` : field.value;
+                              const a = appointmentsData?.data?.data?.find((x: any) => String(x.id) === String(field.value));
+                              return a ? `${a.ticket?.booking_code ? a.ticket.booking_code + ' - ' : ''}${a.patient?.name}` : field.value;
                             })()
                           : '-'}
                       </div>
@@ -226,12 +246,14 @@ export default function PaymentForm() {
                       <Select onValueChange={field.onChange} value={field.value ? String(field.value) : ''}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Pilih sesi..." />
+                            <SelectValue placeholder="Pilih janji terapi (opsional)..." />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {sessionsData?.data?.data?.map((s: any) => (
-                            <SelectItem key={s.id} value={String(s.id)}>Sesi #{s.id} - {s.patient?.name}</SelectItem>
+                          {appointmentsData?.data?.data?.map((a: any) => (
+                            <SelectItem key={a.id} value={String(a.id)}>
+                              {a.ticket?.booking_code ? `[${a.ticket.booking_code}] ` : ''}{a.patient?.name || '-'} ({a.appointment_date ? new Date(a.appointment_date).toLocaleDateString('id-ID') : '-'})
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -337,7 +359,7 @@ export default function PaymentForm() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Status</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
+                    <Select key={field.value} onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Pilih status" />
@@ -379,7 +401,7 @@ export default function PaymentForm() {
                               // Auto update price
                               const srv = servicesData?.data?.data?.find((s:any) => s.id === String(val));
                               if (srv) {
-                                form.setValue(`details.${index}.price`, Number(srv.price));
+                                form.setValue(`details.${index}.price`, Number(srv.price ?? srv.base_price ?? 0));
                               }
                             }} 
                             value={f.value ? String(f.value) : ''}
@@ -391,7 +413,7 @@ export default function PaymentForm() {
                             </FormControl>
                             <SelectContent>
                               {servicesData?.data?.data?.map((s: any) => (
-                                <SelectItem key={s.id} value={String(s.id)}>{s.name} - Rp {Number(s.price).toLocaleString('id-ID')}</SelectItem>
+                                <SelectItem key={s.id} value={String(s.id)}>{s.name} - Rp {Number(s.price ?? s.base_price ?? 0).toLocaleString('id-ID')}</SelectItem>
                               ))}
                             </SelectContent>
                           </Select>

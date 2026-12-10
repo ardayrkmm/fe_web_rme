@@ -261,9 +261,9 @@ export default function MedicalRecords() {
   const handleEdit = (record: any) => {
     setEditingRecord({
       ...record,
-      patient_id: record.patient?.id,
-      physiotherapist_id: record.physiotherapist?.id,
-      service_id: record.service?.id
+      patient_id: record.patient_id || record.patient?.id,
+      physiotherapist_id: record.physiotherapist_id || record.physiotherapist?.id,
+      service_id: record.service_id || record.service?.id,
     });
     setPrefillData(null);
     setIsDialogOpen(true);
@@ -283,17 +283,21 @@ export default function MedicalRecords() {
     },
     { 
       accessorKey: 'patient.medical_record_number', 
-      header: 'No RekamMedis',
-      cell: ({ row }) => row.original.patient?.medical_record_number || '-'
+      header: 'No. RM',
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap font-mono text-xs">
+          {row.original.patient?.medical_record_number || '-'}
+        </span>
+      ),
     },
     { 
       accessorKey: 'patient.name', 
-      header: 'Nama pasien',
+      header: 'Nama Pasien',
       cell: ({ row }) => row.original.patient?.name || '-'
     },
     { 
       accessorKey: 'examination_date', 
-      header: 'tgl Pemeriksaan',
+      header: 'Tgl Pemeriksaan',
       cell: ({ row }) => {
         const d = row.original.examination_date;
         return d ? new Date(d).toLocaleDateString('id-ID') : '-';
@@ -301,12 +305,12 @@ export default function MedicalRecords() {
     },
     { 
       accessorKey: 'service.name', 
-      header: 'Jenis layanan',
+      header: 'Jenis Layanan',
       cell: ({ row }) => row.original.service?.name || '-'
     },
     { 
       accessorKey: 'physiotherapist.name', 
-      header: 'Fisioterapisnya',
+      header: 'Fisioterapis',
       cell: ({ row }) => row.original.physiotherapist?.name || '-'
     },
     {
@@ -391,7 +395,7 @@ export default function MedicalRecords() {
             <Button variant="outline" onClick={() => {
               setFilterPatientId(null);
               setFilterPatientName(null);
-              if (isPhysio) navigate('/therapy-sessions');
+              if (isPhysio) navigate('/appointments');
               else navigate('/patients');
             }}>
               <ArrowLeft className="w-4 h-4 mr-2" /> Kembali
@@ -545,13 +549,14 @@ export default function MedicalRecords() {
       </Card>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto bg-white">
           <DialogHeader>
             <DialogTitle>
               {editingRecord ? 'Edit Rekam Medis' : 'Tambah Rekam Medis'}
             </DialogTitle>
           </DialogHeader>
           <MedicalRecordForm
+            key={editingRecord?.id || prefillData?.appointment_id || 'new'}
             initialData={editingRecord}
             prefillData={prefillData}
             onSuccess={() => setIsDialogOpen(false)}

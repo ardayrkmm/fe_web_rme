@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { patientService } from '../../services/patientService';
 import { medicalRecordService } from '../../services/medicalRecordService';
@@ -50,8 +51,17 @@ interface Patient {
 
 export default function Patients() {
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
   const [pageIndex, setPageIndex] = useState(0);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('search') || '');
+
+  useEffect(() => {
+    const paramSearch = searchParams.get('search');
+    if (paramSearch !== null) {
+      setSearch(paramSearch);
+      setPageIndex(0);
+    }
+  }, [searchParams]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -229,7 +239,15 @@ export default function Patients() {
   };
 
   const columns: ColumnDef<Patient>[] = [
-    { accessorKey: 'medical_record_number', header: 'No. RM', cell: ({ row }) => row.original.medical_record_number || '-' },
+    {
+      accessorKey: 'medical_record_number',
+      header: 'No. RM',
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap font-mono text-xs">
+          {row.original.medical_record_number || '-'}
+        </span>
+      ),
+    },
     { 
       accessorKey: 'category', 
       header: 'Kategori',
@@ -248,7 +266,7 @@ export default function Patients() {
         const genId = (row.original as any).gender_id;
         if (!genId) return '-';
         const gen = gendersData?.data?.find((g: any) => String(g.id) === String(genId));
-        return gen ? (gen.name === 'Laki-Laki' || gen.name === 'L' ? 'L' : 'P') : '-';
+        return gen ? (String(gen.name || '').trim().toLowerCase().startsWith('l') ? 'L' : 'P') : '-';
       }
     },
     { accessorKey: 'marital_status', header: 'Status', cell: ({ row }) => row.original.marital_status || '-' },

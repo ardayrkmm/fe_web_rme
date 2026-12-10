@@ -54,6 +54,15 @@ function StatusBadge({ status }: { status: string }) {
 function RowActions({ row }: { row: Payment }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
+  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+
+  const closePreview = () => {
+    if (previewPdfUrl) {
+      URL.revokeObjectURL(previewPdfUrl);
+    }
+    setPreviewPdfUrl(null);
+  };
 
   const handleDownload = async () => {
     try {
@@ -68,14 +77,18 @@ function RowActions({ row }: { row: Payment }) {
 
   const handlePreview = async () => {
     try {
+      setIsPreviewLoading(true);
       const res = await paymentService.getPayment(row.id as string);
       const fullRow = res.data;
       const doc = await generateInvoicePdf(fullRow);
       const blob = doc.output('blob');
-      window.open(URL.createObjectURL(blob), '_blank');
+      const url = URL.createObjectURL(blob);
+      setPreviewPdfUrl(url);
     } catch (error) {
       console.error(error);
       toast.error('Gagal membuat preview PDF');
+    } finally {
+      setIsPreviewLoading(false);
     }
   };
 
@@ -187,10 +200,30 @@ function RowActions({ row }: { row: Payment }) {
         size="icon"
         title="Pratinjau PDF"
         className="h-8 w-8"
+        disabled={isPreviewLoading}
         onClick={handlePreview}
       >
         <FileText className="h-4 w-4" />
       </Button>
+
+      <Dialog open={Boolean(previewPdfUrl)} onOpenChange={(open) => { if (!open) closePreview(); }}>
+        <DialogContent className="sm:max-w-4xl h-[85vh] flex flex-col bg-white">
+          <DialogHeader className="flex flex-row items-center justify-between pr-8">
+            <DialogTitle>Pratinjau PDF — {row.invoice_number}</DialogTitle>
+            <Button size="sm" variant="outline" onClick={handleDownload}>
+              <Download className="w-4 h-4 mr-1.5" />
+              Unduh PDF
+            </Button>
+          </DialogHeader>
+          {previewPdfUrl && (
+            <iframe
+              src={previewPdfUrl}
+              title={`Pratinjau Invoice ${row.invoice_number}`}
+              className="w-full flex-1 rounded-md border border-slate-200"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Share dialog trigger */}
       <Dialog>
@@ -424,7 +457,7 @@ export default function PaymentList() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Semua Status</SelectItem>
-                  <SelectItem value="Menunggu">Menunggu</SelectItem>
+                  <SelectItem value="Pending">Menunggu</SelectItem>
                   <SelectItem value="Lunas">Lunas</SelectItem>
                   <SelectItem value="Dibatalkan">Dibatalkan</SelectItem>
                 </SelectContent>

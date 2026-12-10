@@ -25,6 +25,14 @@ if (typeof Node === 'function' && Node.prototype) {
 }
 // -----------------------------------------------------------------------------
 
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Abaikan jika browser memblokir service worker
+    });
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

@@ -60,7 +60,11 @@ export const PrintableMedicalRecord = forwardRef<HTMLDivElement, PrintableMedica
               <tr>
                 <td className="py-1 font-medium">Kategori</td>
                 <td className="py-1">:</td>
-                <td className="py-1">{patient.category?.name || patient.patient_category_id || '-'}</td>
+                <td className="py-1">
+                  {typeof patient.category === 'string'
+                    ? patient.category
+                    : patient.category?.name || '-'}
+                </td>
               </tr>
               <tr>
                 <td className="py-1 font-medium">Nomor Identitas (NIK)</td>
@@ -81,7 +85,9 @@ export const PrintableMedicalRecord = forwardRef<HTMLDivElement, PrintableMedica
                 <td className="py-1 font-medium">Jenis Kelamin</td>
                 <td className="py-1">:</td>
                 <td className="py-1">
-                  {patient.gender_data?.name || patient.gender_id || '-'}
+                  {typeof patient.gender === 'string'
+                    ? patient.gender
+                    : patient.gender_data?.name || patient.gender?.name || '-'}
                 </td>
               </tr>
               <tr>

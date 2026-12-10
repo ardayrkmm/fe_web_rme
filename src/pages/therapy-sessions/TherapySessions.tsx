@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from '../../components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
-import { Stethoscope, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Stethoscope, ChevronLeft, ChevronRight, Ticket, ExternalLink } from 'lucide-react';
 import { AppointmentForm } from '../appointments/AppointmentForm';
 import { MedicalRecordForm } from '../medical-records/MedicalRecordForm';
 import { TherapySessionForm } from './TherapySessionForm';
@@ -687,6 +687,39 @@ export default function TherapySessions() {
                   <span className="text-slate-500 block mb-1">Layanan / Treatment</span>
                   <div className="font-medium text-blue-700">{getServiceName(selectedSlot.data)}</div>
                 </div>
+                {selectedSlot.data.appointment?.ticket && (
+                  <div className="col-span-2 border-t pt-3 mt-1 flex items-center justify-between gap-3 flex-wrap">
+                    <div>
+                      <span className="text-slate-500 block mb-1">Kode E-Tiket</span>
+                      <div className="inline-flex items-center gap-1.5 font-mono text-sm font-semibold text-blue-700">
+                        <Ticket className="w-4 h-4" />
+                        {selectedSlot.data.appointment.ticket.booking_code}
+                      </div>
+                      {selectedSlot.data.appointment.ticket.checked_in_at && (
+                        <div className="text-xs text-emerald-700 mt-0.5">
+                          Check-in:{' '}
+                          {new Date(selectedSlot.data.appointment.ticket.checked_in_at).toLocaleString('id-ID', {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          })}{' '}
+                          WIB
+                        </div>
+                      )}
+                    </div>
+                    {selectedSlot.data.appointment.ticket.public_url && (
+                      <Button variant="outline" size="sm" asChild>
+                        <a
+                          href={selectedSlot.data.appointment.ticket.public_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
+                          Buka E-Tiket
+                        </a>
+                      </Button>
+                    )}
+                  </div>
+                )}
                 <div className="col-span-2 border-t pt-3 mt-1">
                   <span className="text-slate-500 block mb-1">Keluhan Awal</span>
                   <div className="text-slate-700 bg-white p-2 rounded border">{selectedSlot.data.appointment?.complaint || '-'}</div>

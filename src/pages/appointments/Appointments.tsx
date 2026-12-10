@@ -25,33 +25,37 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu';
-import { Plus, Search, MoreVertical, Edit, Trash2, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Search, MoreVertical, Edit, Trash2, FileText, ChevronLeft, ChevronRight, ExternalLink, Ticket, ClipboardPlus, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppointmentForm } from './AppointmentForm';
+import { ClinicScheduleSettingsDialog } from '../../components/ClinicScheduleSettingsDialog';
 import { useAuthStore } from '../../store/useAuthStore';
 import { exportToPDF, exportToExcelStyled, fetchAllPaginatedData } from '../../utils/exportUtils';
 import { handleApiError } from '../../utils/errorHandler';
 import { ExportPdfDialog } from '../../components/ExportPdfDialog';
 
 export default function Appointments() {
+  const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
   const [searchTerm, setSearchTerm] = useState('');
   const [pageIndex, setPageIndex] = useState(0);
   const pageSize = 10;
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isScheduleSettingsOpen, setIsScheduleSettingsOpen] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState<any>(null);
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
   const isPhysio = user?.role === 'fisioterapis';
+  const canConfigureSchedule = ['admin', 'owner'].includes(String(user?.role || '').toLowerCase());
   const [isExportingPDF, setIsExportingPDF] = useState(false);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [isPdfDialogOpen, setIsPdfDialogOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Reset page to 0 when search term changes
+  // Reset page to 0 when search term or tab changes
   useEffect(() => {
     setPageIndex(0);
-  }, [searchTerm]);
+  }, [searchTerm, activeTab]);
 
   useEffect(() => {
     if (location.state?.createFromPatientId) {
@@ -62,8 +66,11 @@ export default function Appointments() {
   }, [location.state]);
 
   const { data: response, isLoading } = useQuery({
-    queryKey: ['appointments', searchTerm],
-    queryFn: () => appointmentService.getAppointments(1, 100, searchTerm),
+    queryKey: ['appointments', activeTab, searchTerm],
+    queryFn: () =>
+      activeTab === 'history'
+        ? appointmentService.getHistory(1, 100, searchTerm)
+        : appointmentService.getAppointments(1, 100, searchTerm),
     refetchInterval: 3000, // Near-realtime polling every 3 seconds
   });
 
@@ -71,11 +78,13 @@ export default function Appointments() {
                        Array.isArray(response?.data) ? response.data :
                        Array.isArray(response) ? response : [];
 
-  // Deduplicate appointments by date, time, and physiotherapist, keeping the newest one
+  // Deduplicate active slot list; pada tab riwayat tampilkan seluruh riwayat kunjungan
   const appointmentsMap = new Map();
   rawAppointments.forEach((apt: any) => {
     const aptDateStr = apt.appointment_date ? new Date(apt.appointment_date).toLocaleDateString('en-CA') : 'unknown';
-    const key = `${aptDateStr}_${apt.appointment_time}_${apt.physiotherapist_id}`;
+    const key = activeTab === 'history'
+      ? String(apt.id)
+      : `${aptDateStr}_${apt.appointment_time}_${apt.physiotherapist_id}`;
     
     if (!appointmentsMap.has(key)) {
       appointmentsMap.set(key, apt);
@@ -231,37 +240,57 @@ export default function Appointments() {
           <h1 className="text-2xl font-bold text-slate-800">Data Janji Terapi</h1>
           <p className="text-slate-500">Kelola riwayat dan daftar janji terapi pasien</p>
         </div>
-        {!isPhysio && (
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setIsPdfDialogOpen(true)}>
-              <FileText className="w-4 h-4 mr-2" /> Cetak PDF
+        <div className="flex flex-wrap gap-2">
+          {canConfigureSchedule && (
+            <Button variant="outline" onClick={() => setIsScheduleSettingsOpen(true)}>
+              <Clock className="w-4 h-4 mr-2" /> Atur Jam Layanan
             </Button>
-            <Button variant="outline" onClick={handleExportExcel} disabled={isExportingExcel}>
-              <FileText className="w-4 h-4 mr-2" /> Excel
-            </Button>
-          </div>
-        )}
-        {isPhysio && (
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setIsPdfDialogOpen(true)}>
-              <FileText className="w-4 h-4 mr-2" /> Cetak PDF
-            </Button>
-            <Button variant="outline" onClick={handleExportExcel} disabled={isExportingExcel}>
-              <FileText className="w-4 h-4 mr-2" /> Excel
-            </Button>
-          </div>
-        )}
+          )}
+          <Button variant="outline" onClick={() => setIsPdfDialogOpen(true)}>
+            <FileText className="w-4 h-4 mr-2" /> Cetak PDF
+          </Button>
+          <Button variant="outline" onClick={handleExportExcel} disabled={isExportingExcel}>
+            <FileText className="w-4 h-4 mr-2" /> Excel
+          </Button>
+        </div>
       </div>
 
-      <div className="flex items-center gap-2 max-w-md bg-white p-2 rounded-lg border shadow-sm">
-        <Search className="w-5 h-5 text-slate-400 ml-2" />
-        <Input 
-          type="text" 
-          placeholder="Cari pasien atau fisioterapis..." 
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="border-0 focus-visible:ring-0 shadow-none px-2"
-        />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="inline-flex rounded-lg border bg-white p-1 shadow-sm w-fit">
+          <button
+            type="button"
+            onClick={() => setActiveTab('active')}
+            className={`px-3.5 py-1.5 text-sm font-medium rounded-md transition-colors ${
+              activeTab === 'active'
+                ? 'bg-blue-600 text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Daftar Aktif
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('history')}
+            className={`px-3.5 py-1.5 text-sm font-medium rounded-md transition-colors ${
+              activeTab === 'history'
+                ? 'bg-blue-600 text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Riwayat (Selesai / Batal)
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2 w-full sm:max-w-md bg-white p-2 rounded-lg border shadow-sm">
+          <Search className="w-5 h-5 text-slate-400 ml-2" />
+          <Input 
+            type="text" 
+            placeholder="Cari pasien, fisioterapis, atau kode tiket..." 
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="border-0 focus-visible:ring-0 shadow-none px-2"
+          />
+        </div>
       </div>
 
       <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
@@ -269,23 +298,28 @@ export default function Appointments() {
           <TableHeader className="bg-slate-50">
             <TableRow>
               <TableHead>Tanggal & Waktu</TableHead>
+              <TableHead>Kode Tiket</TableHead>
               <TableHead>Pasien</TableHead>
               <TableHead>Fisioterapis</TableHead>
               <TableHead>Layanan</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead className="text-right">Aksi</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-slate-500">Memuat data...</TableCell>
+                <TableCell colSpan={7} className="text-center py-8 text-slate-500">Memuat data...</TableCell>
               </TableRow>
             ) : paginatedAppointments.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-slate-500">Tidak ada data janji terapi.</TableCell>
+                <TableCell colSpan={7} className="text-center py-8 text-slate-500">Tidak ada data janji terapi.</TableCell>
               </TableRow>
             ) : (
-              paginatedAppointments.map((appointment: any) => (
+              paginatedAppointments.map((appointment: any) => {
+                const effectiveStatus = appointment.therapy_session ? appointment.therapy_session.status : appointment.status;
+                const canFillRecord = !['completed', 'cancelled'].includes(effectiveStatus);
+                return (
                 <TableRow key={appointment.id}>
                   <TableCell>
                     <div className="font-medium text-slate-800">
@@ -293,12 +327,65 @@ export default function Appointments() {
                     </div>
                     <div className="text-sm text-slate-500">{appointment.appointment_time?.substring(0, 5) || '-'}</div>
                   </TableCell>
+                  <TableCell>
+                    {appointment.ticket?.booking_code ? (
+                      <div className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-blue-50 px-2 py-0.5 font-mono text-xs font-semibold text-blue-700 border border-blue-200">
+                          <Ticket className="w-3 h-3 shrink-0" />
+                          {appointment.ticket.booking_code}
+                        </span>
+                        {appointment.ticket.public_url && (
+                          <a
+                            href={appointment.ticket.public_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Buka E-Tiket"
+                            className="p-1 text-slate-400 hover:text-blue-600 transition-colors"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400">-</span>
+                    )}
+                  </TableCell>
                   <TableCell className="font-medium text-slate-800">{appointment.patient?.name || '-'}</TableCell>
                   <TableCell>{appointment.physiotherapist?.name || '-'}</TableCell>
                   <TableCell>{appointment.service_master?.name || '-'}</TableCell>
-                  <TableCell>{getStatusBadge(appointment.therapy_session ? appointment.therapy_session.status : appointment.status)}</TableCell>
+                  <TableCell>{getStatusBadge(effectiveStatus)}</TableCell>
+                  <TableCell className="text-right">
+                    {canFillRecord ? (
+                      <Button
+                        size="sm"
+                        variant={effectiveStatus === 'telah_tiba' ? 'default' : 'outline'}
+                        className={effectiveStatus === 'telah_tiba' ? 'bg-blue-600 hover:bg-blue-700 text-white' : ''}
+                        onClick={() =>
+                          navigate('/medical-records', {
+                            state: {
+                              createFromAppointment: {
+                                appointment_id: appointment.id,
+                                patient_id: appointment.patient_id,
+                                physiotherapist_id: appointment.physiotherapist_id,
+                                service_id: appointment.service_master_id,
+                                examination_date: appointment.appointment_date
+                                  ? String(appointment.appointment_date).slice(0, 10)
+                                  : new Date().toISOString().split('T')[0],
+                                anamnesis: appointment.complaint || '',
+                              },
+                            },
+                          })
+                        }
+                      >
+                        <ClipboardPlus className="w-3.5 h-3.5 mr-1.5" />
+                        Isi Rekam Medis
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-slate-400">-</span>
+                    )}
+                  </TableCell>
                 </TableRow>
-              ))
+              )})
             )}
           </TableBody>
         </Table>
@@ -377,6 +464,13 @@ export default function Appointments() {
         onExport={handleExportPDF}
         isExporting={isExportingPDF}
       />
+
+      {canConfigureSchedule && (
+        <ClinicScheduleSettingsDialog
+          open={isScheduleSettingsOpen}
+          onOpenChange={setIsScheduleSettingsOpen}
+        />
+      )}
     </div>
   );
 }

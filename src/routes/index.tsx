@@ -7,7 +7,6 @@ import Dashboard from '../pages/Dashboard';
 import Patients from '../pages/patients/Patients';
 import Physiotherapists from '../pages/physiotherapists/Physiotherapists';
 import Appointments from '../pages/appointments/Appointments';
-import TherapySessions from '../pages/therapy-sessions/TherapySessions';
 
 import Services from '../pages/services/ServiceMasterList';
 import PaymentList from '../pages/payments/PaymentList';
@@ -63,9 +62,9 @@ const router = createBrowserRouter([
       { path: 'payments/new', element: <RoleRoute allowedRoles={['admin', 'owner']}><PaymentForm /></RoleRoute> },
       { path: 'payments/:id', element: <RoleRoute allowedRoles={['admin', 'owner']}><PaymentDetail /></RoleRoute> },
       { path: 'payments/:id/edit', element: <RoleRoute allowedRoles={['admin', 'owner']}><PaymentForm /></RoleRoute> },
-      { path: 'appointments', element: <RoleRoute allowedRoles={['admin', 'owner']}><Appointments /></RoleRoute> },
+      { path: 'appointments', element: <RoleRoute allowedRoles={['admin', 'owner', 'fisioterapis']}><Appointments /></RoleRoute> },
       { path: 'medical-records', element: <RoleRoute allowedRoles={['admin', 'owner', 'fisioterapis']}><MedicalRecords /></RoleRoute> },
-      { path: 'therapy-sessions', element: <RoleRoute allowedRoles={['admin', 'owner', 'fisioterapis']}><TherapySessions /></RoleRoute> },
+      { path: 'therapy-sessions', element: <Navigate to="/appointments" replace /> },
 
       { path: '', element: <Navigate to="/dashboard" replace /> },
     ],

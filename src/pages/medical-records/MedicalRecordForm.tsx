@@ -108,7 +108,7 @@ export function MedicalRecordForm({ initialData, prefillData, onSuccess, onCance
       patient_id: dataToUse?.patient_id ? String(dataToUse.patient_id) : '',
       physiotherapist_id: dataToUse?.physiotherapist_id ? String(dataToUse.physiotherapist_id) : '',
       service_id: dataToUse?.service_id ? String(dataToUse.service_id) : '',
-      examination_date: dataToUse?.examination_date ? dataToUse.examination_date.split('T')[0] : '',
+      examination_date: dataToUse?.examination_date ? String(dataToUse.examination_date).slice(0, 10) : '',
       anamnesis: dataToUse?.anamnesis || '',
       diagnosis: dataToUse?.diagnosis || '',
       therapy: dataToUse?.therapy || '',
@@ -130,6 +130,8 @@ export function MedicalRecordForm({ initialData, prefillData, onSuccess, onCance
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['medical-records'] });
+      queryClient.invalidateQueries({ queryKey: ['appointments'] });
+      queryClient.invalidateQueries({ queryKey: ['payments'] });
       toast.success(isEditing ? 'Rekam medis berhasil diperbarui' : 'Rekam medis berhasil ditambahkan');
       onSuccess();
     },
@@ -147,7 +149,11 @@ export function MedicalRecordForm({ initialData, prefillData, onSuccess, onCance
   };
 
   const selectedPatientId = form.watch('patient_id');
-  const selectedPatient = patients.find((p: any) => String(p.id) === selectedPatientId);
+  const selectedPatient =
+    patients.find((p: any) => String(p.id) === String(selectedPatientId)) ||
+    (dataToUse?.patient && String(dataToUse.patient.id) === String(selectedPatientId)
+      ? dataToUse.patient
+      : null);
 
   return (
     <Form {...form}>
@@ -241,7 +247,7 @@ export function MedicalRecordForm({ initialData, prefillData, onSuccess, onCance
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Jenis Layanan</FormLabel>
-                  <Select disabled={!!prefillData} onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select key={`svc-${field.value}-${services.length}`} disabled={!!prefillData} onValueChange={field.onChange} value={field.value || ''}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Pilih jenis layanan" />
@@ -273,7 +279,7 @@ export function MedicalRecordForm({ initialData, prefillData, onSuccess, onCance
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Jenis Layanan</FormLabel>
-                  <Select disabled={!!prefillData} onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select key={`svc-${field.value}-${services.length}`} disabled={!!prefillData} onValueChange={field.onChange} value={field.value || ''}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Pilih jenis layanan" />
@@ -296,7 +302,7 @@ export function MedicalRecordForm({ initialData, prefillData, onSuccess, onCance
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Fisioterapisnya *</FormLabel>
-                  <Select disabled={!!prefillData} onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select key={`physio-${field.value}-${physios.length}`} disabled={!!prefillData} onValueChange={field.onChange} value={field.value || ''}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Pilih fisioterapis" />

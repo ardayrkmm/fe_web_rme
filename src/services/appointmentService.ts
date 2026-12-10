@@ -15,6 +15,17 @@ export const appointmentService = {
     const res = await apiClient.get(`/appointments?${params.toString()}`);
     return res.data;
   },
+  getHistory: async (page = 1, perPage = 100, search = '', start_date?: string, end_date?: string) => {
+    const params = new URLSearchParams({
+      page: String(page),
+      per_page: String(perPage),
+      ...(search && { search }),
+      ...(start_date && { start_date }),
+      ...(end_date && { end_date }),
+    });
+    const res = await apiClient.get(`/appointments/history?${params.toString()}`);
+    return res.data;
+  },
   getAppointment: async (id: number) => {
     const res = await apiClient.get(`/appointments/${id}`);
     return res.data;
@@ -38,5 +49,17 @@ export const appointmentService = {
   cancelAppointment: async (id: number) => {
     const res = await apiClient.post(`/appointments/${id}/cancel`);
     return res.data;
+  },
+  getClinicSchedules: async () => {
+    const res = await apiClient.get('/clinic-schedules');
+    return res.data?.data || [];
+  },
+  getAvailableSlots: async (date: string) => {
+    const res = await apiClient.get(`/clinic-schedules/slots?date=${encodeURIComponent(date)}`);
+    return res.data?.data;
+  },
+  updateClinicSchedules: async (days: any[]) => {
+    const res = await apiClient.put('/clinic-schedules', { days });
+    return res.data?.data || [];
   }
 };

@@ -1,17 +1,15 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { AppRouter } from './routes';
 import { Toaster } from 'sonner';
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      refetchOnWindowFocus: false,
-      retry: 1,
-    },
-  },
-});
+import { queryClient } from './lib/queryClient';
+import { offlineEngine } from './api/axios';
 
 function App() {
+  useEffect(() => {
+    return offlineEngine.startBackgroundSync();
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <AppRouter />

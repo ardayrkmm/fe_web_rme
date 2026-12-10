@@ -26,9 +26,8 @@ const navigation = [
   { name: 'Data Pasien', href: '/patients', icon: Users, allowedRoles: ['admin', 'owner'] },
   { name: 'Fisioterapis', href: '/physiotherapists', icon: Stethoscope, allowedRoles: ['admin', 'owner'] },
   { name: 'Data Layanan (Layanan)', href: '/services', icon: Layers, allowedRoles: ['admin', 'owner'] },
-  { name: 'Data Janji Terapi', href: '/appointments', icon: Calendar, allowedRoles: ['admin', 'owner'] },
-  { name: 'Sesi Terapi', href: '/therapy-sessions', icon: Activity, allowedRoles: ['admin', 'owner', 'fisioterapis'] },
-  { name: 'Rekam Medis', href: '/medical-records', icon: ClipboardList, allowedRoles: ['admin', 'owner'] },
+  { name: 'Data Janji Terapi', href: '/appointments', icon: Calendar, allowedRoles: ['admin', 'owner', 'fisioterapis'] },
+  { name: 'Rekam Medis', href: '/medical-records', icon: ClipboardList, allowedRoles: ['admin', 'owner', 'fisioterapis'] },
   { name: 'Pembayaran', href: '/payments', icon: Banknote, allowedRoles: ['admin', 'owner'] },
 ];
 
@@ -79,6 +78,7 @@ export default function Sidebar({ open, setOpen }: SidebarProps) {
               <div key={item.name} className="relative group mb-1">
                 <Link
                   to={item.href}
+                  onClick={() => setOpen(false)}
                   className={cn(
                     "flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group-hover:bg-slate-50",
                     isActive 

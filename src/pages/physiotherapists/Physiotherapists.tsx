@@ -177,16 +177,11 @@ export default function Physiotherapists() {
     { accessorKey: 'phone', header: 'Telepon' },
     { accessorKey: 'email', header: 'Email', cell: ({ row }) => row.original.email || '-' },
     { 
-      id: 'password', 
-      header: 'Password',
-      cell: () => <span className="text-slate-400">********</span>
-    },
-    { 
       accessorKey: 'status', 
       header: 'Status',
       cell: ({ row }) => (
         <Badge variant={row.original.status === 'active' ? 'default' : 'secondary'} className={row.original.status === 'active' ? 'bg-green-100 text-green-700' : ''}>
-          {row.original.status}
+          {row.original.status === 'active' ? 'Aktif' : 'Nonaktif'}
         </Badge>
       )
     },
